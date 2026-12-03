@@ -1,0 +1,755 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Сервис подбора конфигурации ПК",
+    "description": "Каталог комплектующих, сохранение сборок, проверка совместимости и прогноз FPS в играх. Выгрузка отчёта о сборке в PDF.",
+    "version": "1.1.0"
+  },
+  "servers": [
+    {
+      "url": "/api/v1",
+      "description": "Локальный REST-сервис"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Каталог"
+    },
+    {
+      "name": "Сборки"
+    },
+    {
+      "name": "Анализ"
+    }
+  ],
+  "paths": {
+    "/components": {
+      "get": {
+        "tags": [
+          "Каталог"
+        ],
+        "summary": "Получить комплектующие из каталога",
+        "operationId": "listComponents",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "description": "Фильтр по категории комплектующего.",
+            "schema": {
+              "$ref": "#/components/schemas/ComponentCategory"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "description": "Поиск по названию модели.",
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Список комплектующих. При отсутствии результатов возвращается пустой массив.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Component"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          }
+        }
+      }
+    },
+    "/builds": {
+      "get": {
+        "tags": [
+          "Сборки"
+        ],
+        "summary": "Получить список сохранённых сборок",
+        "operationId": "listBuilds",
+        "responses": {
+          "200": {
+            "description": "Список сборок. При отсутствии сборок возвращается пустой массив.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Build"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Сборки"
+        ],
+        "summary": "Сохранить новую сборку",
+        "operationId": "createBuild",
+        "description": "Черновик можно сохранить даже при наличии замечаний по совместимости.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuildInput"
+              },
+              "example": {
+                "name": "Моя сборка для 1080p",
+                "parts": {
+                  "cpuId": "00000000-0000-4000-8000-000000000101",
+                  "motherboardId": "00000000-0000-4000-8000-000000000102",
+                  "ramId": "00000000-0000-4000-8000-000000000103",
+                  "gpuId": "00000000-0000-4000-8000-000000000104",
+                  "storageId": "00000000-0000-4000-8000-000000000105",
+                  "psuId": "00000000-0000-4000-8000-000000000106",
+                  "caseId": "00000000-0000-4000-8000-000000000107",
+                  "coolerId": "00000000-0000-4000-8000-000000000108"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Сборка сохранена.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Build"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/ComponentNotFound"
+          }
+        }
+      }
+    },
+    "/builds/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "description": "Идентификатор сборки.",
+            "format": "uuid",
+            "example": "00000000-0000-4000-8000-000000000001"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Сборки"
+        ],
+        "summary": "Получить сборку по ID",
+        "operationId": "getBuild",
+        "responses": {
+          "200": {
+            "description": "Найдена сборка.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Build"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/BuildNotFound"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Сборки"
+        ],
+        "summary": "Заменить название и состав сборки",
+        "operationId": "replaceBuild",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuildInput"
+              },
+              "example": {
+                "name": "Моя сборка для 1080p",
+                "parts": {
+                  "cpuId": "00000000-0000-4000-8000-000000000101",
+                  "motherboardId": "00000000-0000-4000-8000-000000000102",
+                  "ramId": "00000000-0000-4000-8000-000000000103",
+                  "gpuId": "00000000-0000-4000-8000-000000000104",
+                  "storageId": "00000000-0000-4000-8000-000000000105",
+                  "psuId": "00000000-0000-4000-8000-000000000106",
+                  "caseId": "00000000-0000-4000-8000-000000000107",
+                  "coolerId": "00000000-0000-4000-8000-000000000108"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Сборка обновлена.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Build"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/BuildOrComponentNotFound"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Сборки"
+        ],
+        "summary": "Удалить сборку по ID",
+        "operationId": "deleteBuild",
+        "responses": {
+          "204": {
+            "description": "Сборка удалена."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/BuildNotFound"
+          }
+        }
+      }
+    },
+    "/builds/{id}/report": {
+      "get": {
+        "tags": [
+          "Сборки"
+        ],
+        "summary": "Скачать отчёт о сборке в PDF",
+        "description": "Возвращает файл с составом сохранённой сборки, результатом проверки совместимости и доступной оценкой FPS.",
+        "operationId": "downloadBuildReport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Идентификатор сохранённой сборки",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "00000000-0000-4000-8000-000000000001"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PDF готов к скачиванию.",
+            "headers": {
+              "Content-Disposition": {
+                "description": "Имя загружаемого файла",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/BuildNotFound"
+          }
+        }
+      }
+    },
+    "/compatibility-checks": {
+      "post": {
+        "tags": [
+          "Анализ"
+        ],
+        "summary": "Проверить совместимость комплектующих",
+        "operationId": "checkCompatibility",
+        "description": "Проверяет выбранные детали до сохранения сборки. Например, сверяет сокет процессора, тип памяти и габариты деталей.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartsSelection"
+              },
+              "example": {
+                "cpuId": "00000000-0000-4000-8000-000000000101",
+                "motherboardId": "00000000-0000-4000-8000-000000000102",
+                "ramId": "00000000-0000-4000-8000-000000000103",
+                "gpuId": "00000000-0000-4000-8000-000000000104",
+                "storageId": "00000000-0000-4000-8000-000000000105",
+                "psuId": "00000000-0000-4000-8000-000000000106",
+                "caseId": "00000000-0000-4000-8000-000000000107",
+                "coolerId": "00000000-0000-4000-8000-000000000108"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Проверка завершена. Результат может содержать конфликт или предупреждение.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompatibilityResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/ComponentNotFound"
+          }
+        }
+      }
+    },
+    "/performance-estimates": {
+      "post": {
+        "tags": [
+          "Анализ"
+        ],
+        "summary": "Спрогнозировать FPS для выбранной игры",
+        "operationId": "estimatePerformance",
+        "description": "Принимает состав сборки и параметры игры. Возвращает ориентировочную оценку по доступным данным производительности.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PerformanceRequest"
+              },
+              "example": {
+                "parts": {
+                  "cpuId": "00000000-0000-4000-8000-000000000101",
+                  "motherboardId": "00000000-0000-4000-8000-000000000102",
+                  "ramId": "00000000-0000-4000-8000-000000000103",
+                  "gpuId": "00000000-0000-4000-8000-000000000104",
+                  "storageId": "00000000-0000-4000-8000-000000000105",
+                  "psuId": "00000000-0000-4000-8000-000000000106",
+                  "caseId": "00000000-0000-4000-8000-000000000107",
+                  "coolerId": "00000000-0000-4000-8000-000000000108"
+                },
+                "game": "Cyberpunk 2077",
+                "resolution": "1080p",
+                "preset": "high"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Оценка среднего FPS и диапазона.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PerformanceEstimate"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/ComponentNotFound"
+          },
+          "422": {
+            "description": "Прогноз недоступен. Обнаружен конфликт, проверка совместимости не завершена или не хватает данных для выбранного сценария.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ComponentCategory": {
+        "type": "string",
+        "enum": [
+          "cpu",
+          "motherboard",
+          "ram",
+          "gpu",
+          "storage",
+          "psu",
+          "case",
+          "cooler"
+        ],
+        "example": "cpu"
+      },
+      "Component": {
+        "type": "object",
+        "required": [
+          "id",
+          "category",
+          "name",
+          "specifications"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Идентификатор детали в каталоге.",
+            "format": "uuid",
+            "example": "00000000-0000-4000-8000-000000000101"
+          },
+          "category": {
+            "$ref": "#/components/schemas/ComponentCategory"
+          },
+          "name": {
+            "type": "string",
+            "description": "Название модели.",
+            "example": "AMD Ryzen 5 7600"
+          },
+          "specifications": {
+            "type": "object",
+            "description": "Характеристики для отображения в каталоге.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "example": {
+              "socket": "AM5"
+            }
+          }
+        }
+      },
+      "PartsSelection": {
+        "type": "object",
+        "required": [
+          "cpuId",
+          "motherboardId",
+          "ramId",
+          "storageId",
+          "psuId",
+          "caseId"
+        ],
+        "properties": {
+          "cpuId": {
+            "type": "string",
+            "description": "Процессор.",
+            "format": "uuid",
+            "example": "00000000-0000-4000-8000-000000000101"
+          },
+          "motherboardId": {
+            "type": "string",
+            "description": "Материнская плата.",
+            "format": "uuid",
+            "example": "00000000-0000-4000-8000-000000000102"
+          },
+          "ramId": {
+            "type": "string",
+            "description": "Комплект оперативной памяти.",
+            "format": "uuid",
+            "example": "00000000-0000-4000-8000-000000000103"
+          },
+          "gpuId": {
+            "type": "string",
+            "description": "Дискретная видеокарта. Поле можно пропустить при использовании встроенной графики.",
+            "format": "uuid",
+            "example": "00000000-0000-4000-8000-000000000104"
+          },
+          "storageId": {
+            "type": "string",
+            "description": "Накопитель.",
+            "format": "uuid",
+            "example": "00000000-0000-4000-8000-000000000105"
+          },
+          "psuId": {
+            "type": "string",
+            "description": "Блок питания.",
+            "format": "uuid",
+            "example": "00000000-0000-4000-8000-000000000106"
+          },
+          "caseId": {
+            "type": "string",
+            "description": "Корпус.",
+            "format": "uuid",
+            "example": "00000000-0000-4000-8000-000000000107"
+          },
+          "coolerId": {
+            "type": "string",
+            "description": "Отдельный кулер. Поле можно пропустить при использовании комплектного охлаждения.",
+            "format": "uuid",
+            "example": "00000000-0000-4000-8000-000000000108"
+          }
+        }
+      },
+      "BuildInput": {
+        "type": "object",
+        "required": [
+          "name",
+          "parts"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Название сборки.",
+            "minLength": 1,
+            "maxLength": 100,
+            "example": "Игровой ПК для 1080p"
+          },
+          "parts": {
+            "$ref": "#/components/schemas/PartsSelection"
+          }
+        }
+      },
+      "Build": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/BuildInput"
+          },
+          {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Идентификатор сборки, который выдаёт сервис.",
+                "format": "uuid",
+                "example": "00000000-0000-4000-8000-000000000001"
+              }
+            }
+          }
+        ]
+      },
+      "CompatibilityResult": {
+        "type": "object",
+        "required": [
+          "status",
+          "issues"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "compatible — проверки пройдены, incompatible — есть конфликт, undetermined — данных для проверки недостаточно.",
+            "enum": [
+              "compatible",
+              "incompatible",
+              "undetermined"
+            ],
+            "example": "incompatible"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompatibilityIssue"
+            }
+          }
+        }
+      },
+      "CompatibilityIssue": {
+        "type": "object",
+        "required": [
+          "severity",
+          "message"
+        ],
+        "properties": {
+          "severity": {
+            "type": "string",
+            "description": "Уровень замечания.",
+            "enum": [
+              "error",
+              "warning"
+            ],
+            "example": "error"
+          },
+          "message": {
+            "type": "string",
+            "description": "Что обнаружила проверка.",
+            "example": "Сокет процессора AM5 не совпадает с сокетом материнской платы LGA1700."
+          }
+        }
+      },
+      "PerformanceRequest": {
+        "type": "object",
+        "required": [
+          "parts",
+          "game",
+          "resolution",
+          "preset"
+        ],
+        "properties": {
+          "parts": {
+            "$ref": "#/components/schemas/PartsSelection"
+          },
+          "game": {
+            "type": "string",
+            "description": "Название игры.",
+            "minLength": 1,
+            "example": "Cyberpunk 2077"
+          },
+          "resolution": {
+            "type": "string",
+            "description": "Разрешение экрана.",
+            "enum": [
+              "1080p",
+              "1440p",
+              "2160p"
+            ],
+            "example": "1080p"
+          },
+          "preset": {
+            "type": "string",
+            "description": "Настройки качества графики.",
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "ultra"
+            ],
+            "example": "high"
+          }
+        }
+      },
+      "PerformanceEstimate": {
+        "type": "object",
+        "required": [
+          "averageFps",
+          "minEstimatedFps",
+          "maxEstimatedFps"
+        ],
+        "properties": {
+          "averageFps": {
+            "type": "number",
+            "description": "Прогноз среднего количества кадров в секунду.",
+            "minimum": 0,
+            "example": 82
+          },
+          "minEstimatedFps": {
+            "type": "number",
+            "description": "Нижняя граница оценки среднего FPS.",
+            "minimum": 0,
+            "example": 78
+          },
+          "maxEstimatedFps": {
+            "type": "number",
+            "description": "Верхняя граница оценки среднего FPS.",
+            "minimum": 0,
+            "example": 86
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Код ошибки."
+          },
+          "message": {
+            "type": "string",
+            "description": "Описание ошибки."
+          }
+        }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Запрос некорректен. Проверьте поля и категории выбранных деталей.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "code": "INVALID_REQUEST",
+              "message": "Запрос некорректен. Проверьте поля и категории выбранных деталей."
+            }
+          }
+        }
+      },
+      "BuildNotFound": {
+        "description": "Сборка не найдена.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "code": "BUILD_NOT_FOUND",
+              "message": "Сборка не найдена."
+            }
+          }
+        }
+      },
+      "ComponentNotFound": {
+        "description": "Комплектующее не найдено.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "code": "COMPONENT_NOT_FOUND",
+              "message": "Комплектующее не найдено."
+            }
+          }
+        }
+      },
+      "BuildOrComponentNotFound": {
+        "description": "Сборка или одно из указанных комплектующих не найдены.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    }
+  }
+}
